@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Participant Dashboard - KLU Events</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .notification-bell {
+            position: relative;
+            cursor: pointer;
+        }
+
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -10px;
+            background: #dc3545;
+            color: white;
+            border-radius: 50%;
+            font-size: 10px;
+            padding: 2px 6px;
+            font-weight: bold;
+        }
+
+        .filter-btn {
+            margin: 2px;
+        }
+
+        .filter-btn.active {
+            font-weight: bold;
+        }
+
+        .event-type-badge {
+            font-size: 0.75rem;
+        }
+
+        .capacity-bar {
+            height: 6px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <h4>Participant Panel</h4>
+        <a href="#browse-events" class="active" onclick="showSection('browse-events', loadAvailableEvents)">Browse
+            Events</a>
+        <a href="#my-registrations" onclick="showSection('my-registrations', loadMyRegistrations)">My Registrations</a>
+        <a href="#my-certificates" onclick="showSection('my-certificates', loadMyCertificates)">My Certificates</a>
+        <a href="#raise-issue" onclick="showSection('raise-issue', loadIssueForm)">Raise Event Issue</a>
+        <a href="#notifications" onclick="showSection('notifications', loadNotifications)">
+            <span class="notification-bell">Notifications 🔔<span id="notifBadge"
+                    class="notification-badge d-none">0</span></span>
+        </a>
+        <a href="#" id="logoutBtn" class="text-danger mt-5">Logout</a>
+    </div>
+
+    <div class="main-content">
+        <h2 class="mb-4">Hello <span id="participantName" class="fs-4 text-muted"></span></h2>
+
+        <!-- Browse Events -->
+        <div id="browse-events" class="section">
+            <h3>Browse Events</h3>
+            <div class="mb-3" id="filterBar">
+                <button class="btn btn-sm btn-primary filter-btn active" onclick="filterEvents('All')">All
+                    Events</button>
+                <button class="btn btn-sm btn-outline-primary filter-btn"
+                    onclick="filterEvents('Workshop')">Workshops</button>
+                <button class="btn btn-sm btn-outline-primary filter-btn"
+                    onclick="filterEvents('Webinar')">Webinars</button>
+                <button class="btn btn-sm btn-outline-primary filter-btn"
+                    onclick="filterEvents('Hackathon')">Hackathons</button>
+                <button class="btn btn-sm btn-outline-primary filter-btn"
+                    onclick="filterEvents('Seminar')">Seminars</button>
+                <button class="btn btn-sm btn-outline-primary filter-btn"
+                    onclick="filterEvents('Competition')">Competitions</button>
+                <button class="btn btn-sm btn-outline-primary filter-btn"
+                    onclick="filterEvents('Cultural Event')">Cultural Events</button>
+                <button class="btn btn-sm btn-outline-primary filter-btn"
+                    onclick="filterEvents('Technical Event')">Technical Events</button>
+            </div>
+            <div id="eventsList" class="row mt-3"></div>
+        </div>
+
+        <!-- My Registrations -->
+        <div id="my-registrations" class="section d-none">
+            <h3>My Registered Events</h3>
+            <div id="registrationsList" class="row mt-4"></div>
+        </div>
+
+        <!-- My Certificates -->
+        <div id="my-certificates" class="section d-none">
+            <h3>My Certificates</h3>
+            <div id="certificatesList" class="row mt-4"></div>
+        </div>
+
+        <!-- Raise Issue -->
+        <div id="raise-issue" class="section d-none">
+            <h3>Raise Event Issue</h3>
+            <div class="card p-4 mt-3" style="max-width: 600px;">
+                <form id="raiseIssueForm">
+                    <div class="mb-3">
+                        <label>Event Name</label>
+                        <select id="issueEventSelect" class="form-select" required>
+                            <option value="">-- Select Event --</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label>Issue Type</label>
+                        <select id="issueType" class="form-select" required>
+                            <option value="Certificate not received">Certificate not received</option>
+                            <option value="Registration issue">Registration issue</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label>Description</label>
+                        <textarea id="issueDesc" class="form-control" rows="4"
+                            placeholder="Describe your issue in detail..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Submit Query</button>
+                </form>
+                <hr>
+                <h5>My Previous Queries</h5>
+                <div id="myQueriesList" class="mt-3"></div>
+            </div>
+        </div>
+
+        <!-- Notifications -->
+        <div id="notifications" class="section d-none">
+            <div class="d-flex justify-content-between align-items-center">
+                <h3>Notifications</h3>
+                <button class="btn btn-sm btn-outline-primary" onclick="markAllRead()">Mark All as Read</button>
+            </div>
+            <div id="notificationsList" class="mt-4"></div>
+        </div>
+
+    </div>
+
+    <!-- Registration Success Modal -->
+    <div class="modal fade" id="successModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">✅ Registration Successful!</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center py-4">
+                    <p class="fs-5" id="successMessage"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Event Details Modal -->
+    <div class="modal fade" id="eventDetailsModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="detailsModalTitle">Event Details</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <img id="detailsModalPoster" src="" class="img-fluid rounded shadow-sm d-none mb-3"
+                                alt="Event Poster" style="max-height: 250px; width: 100%; object-fit: cover;">
+                            <h6 class="text-primary mb-1">Description</h6>
+                            <p id="detailsModalDesc" class="small"></p>
+                            <hr>
+                            <p class="mb-1 small"><strong>Date:</strong> <span id="detailsModalDate"></span> |
+                                <strong>Time:</strong> <span id="detailsModalTime"></span>
+                            </p>
+                            <p class="mb-1 small"><strong>Venue:</strong> <span id="detailsModalVenue"></span></p>
+                            <p class="mb-3 small"><strong>Organiser:</strong> <span id="detailsModalOrgName"></span></p>
+                        </div>
+                        <div class="col-md-6">
+                            <div id="detailsModalPaymentSection" class="d-none">
+                                <h6 class="text-primary mb-2">Registration Fee: ₹<span id="detailsModalFee"></span></h6>
+                                <div class="alert alert-info">
+                                    <strong>Organiser's Payment Details:</strong>
+                                    <p id="detailsModalPaymentInfo" class="mb-0 mt-1 small"></p>
+                                </div>
+                                <div id="detailsModalQrContainer" class="text-center mb-3 d-none">
+                                    <label class="form-label d-block text-start small"><strong>Scan to
+                                            Pay:</strong></label>
+                                    <img id="detailsModalQrImg" src="" alt="Payment QR Code"
+                                        class="img-fluid rounded shadow-sm" style="max-height: 200px;">
+                                </div>
+                            </div>
+                            <div id="detailsModalFreeSection" class="alert alert-success d-none">
+                                This event is completely free!
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="detailsModalActionBtn">Proceed to Payment</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment Modal -->
+    <div class="modal fade" id="paymentModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">💳 Confirm Registration</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Registration Fee</label>
+                        <h4 class="text-primary">₹<span id="paymentModalFee"></span></h4>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Payment Transaction ID</label>
+                        <input type="text" id="transactionIdInput" class="form-control"
+                            placeholder="Enter transaction ID from your payment app" required>
+                        <small class="text-muted">Please ensure you have completed the payment before
+                            submitting.</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Upload Payment Proof</label>
+                        <input type="file" id="paymentProofInput" class="form-control" accept="image/*" required>
+                        <small class="text-muted">Upload a screenshot of your successful transaction.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-success" onclick="submitPaidRegistration()">Submit
+                        Registration</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/main.js"></script>
+    <script>
+        let currentFilter = 'All';
+
+        if (checkAuth(['participant'])) {
+            document.getElementById('participantName').textContent = localStorage.getItem('name');
+            initSidebar();
+            loadAvailableEvents();
+            loadUnreadCount();
+        }
+
+        function showSection(id, callback = null) {
+            document.querySelectorAll('.section').forEach(el => el.classList.add('d-none'));
+            document.getElementById(id).classList.remove('d-none');
+            document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+            const link = document.querySelector(`.sidebar a[href="#${id}"]`);
+            if (link) link.classList.add('active');
+            if (callback) callback();
+        }
+
+        // ==========================================
+        // NOTIFICATION BADGE
+        // ==========================================
+        async function loadUnreadCount() {
+            try {
+                const data = await fetchApi('/participant/notifications/unread-count');
+                const badge = document.getElementById('notifBadge');
+                if (data.count > 0) {
+                    badge.textContent = data.count;
+                    badge.classList.remove('d-none');
+                } else {
+                    badge.classList.add('d-none');
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        // ==========================================
+        // BROWSE EVENTS
+        // ==========================================
+        function filterEvents(type) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active', 'btn-primary');
+                btn.classList.add('btn-outline-primary');
+            });
+            event.target.classList.add('active', 'btn-primary');
+            event.target.classList.remove('btn-outline-primary');
+            loadAvailableEvents();
+        }
+
+        async function loadAvailableEvents() {
+            try {
+                const typeParam = currentFilter !== 'All' ? `?type=${encodeURIComponent(currentFilter)}` : '';
+                const events = await fetchApi(`/participant/events${typeParam}`);
+
+                let myRegIds = [];
+                try {
+                    const myRegs = await fetchApi('/participant/my-registrations');
+                    myRegIds = myRegs.map(r => r.event_id);
+                } catch (e) { }
+
+                document.getElementById('eventsList').innerHTML = events.length === 0
+                    ? '<p class="text-muted">No events found for this category.</p>'
+                    : events.map(e => {
+                        const isRegistered = myRegIds.includes(e.id);
+                        const isFull = e.current_registrations >= e.max_registrations;
+                        const hasGoogleForm = e.google_form_link && e.google_form_link.trim() !== '';
+                        const capacityPercent = Math.min(100, Math.round((e.current_registrations / e.max_registrations) * 100));
+                        const capacityColor = capacityPercent >= 90 ? 'bg-danger' : capacityPercent >= 60 ? 'bg-warning' : 'bg-success';
+
+                        let actionBtn = '';
+                        if (isRegistered) {
+                            actionBtn = `<button class="btn w-100 btn-secondary disabled" disabled>Already Registered</button>`;
+                        } else if (isFull) {
+                            actionBtn = `<button class="btn w-100 btn-danger disabled" disabled>Max Limit Reached</button>
+                                 <small class="text-danger d-block mt-1">Thank you for showing interest in our event.</small>`;
+                        } else {
+                            actionBtn = `<button class="btn w-100 btn-primary" onclick='openEventDetails(${JSON.stringify(e).replace(/'/g, "&#39;")})'>View Details & Register</button>`;
+                        }
+
+                        return `
+                <div class="col-md-4 mb-4">
+                    <div class="card h-100 shadow-sm overflow-hidden">
+                        ${e.poster_url ? `<img src="${e.poster_url}" class="card-img-top" alt="${e.title}" style="height: 180px; object-fit: cover;">` : ''}
+                        <div class="card-body d-flex flex-column p-3">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="text-primary mb-0">${e.title}</h5>
+                                <span class="badge bg-info event-type-badge">${e.event_type}</span>
+                            </div>
+                            <p class="text-muted small mb-1">By: ${e.organiser_name}</p>
+                            <p class="mb-2 small">${e.description || 'No description provided.'}</p>
+                            <hr>
+                            <p class="mb-1 small"><strong>Date:</strong> ${e.date.split('T')[0]} | <strong>Time:</strong> ${e.time}</p>
+                            <p class="mb-1 small"><strong>Venue:</strong> ${e.venue}</p>
+                            ${e.fee > 0 ? `<p class="mb-1 small"><strong>Fee:</strong> ₹${e.fee}</p>` : ''}
+                            <div class="mb-2">
+                                <small>Spots: ${e.current_registrations}/${e.max_registrations}</small>
+                                <div class="progress capacity-bar">
+                                    <div class="progress-bar ${capacityColor}" style="width: ${capacityPercent}%"></div>
+                                </div>
+                            </div>
+                            <div class="mt-auto">
+                                ${actionBtn}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `}).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        async function registerEvent(eventId, transactionId) {
+            try {
+                const res = await fetchApi(`/participant/register/${eventId}`, {
+                    method: 'POST',
+                    body: JSON.stringify({ transaction_id: transactionId })
+                });
+                document.getElementById('successMessage').textContent = res.message;
+                const modal = new bootstrap.Modal(document.getElementById('successModal'));
+                modal.show();
+                document.getElementById('successModal').addEventListener('hidden.bs.modal', function () {
+                    loadAvailableEvents();
+                }, { once: true });
+            } catch (e) { alert(e.message); }
+        }
+
+        let selectedEventForDetails = null;
+
+        function openEventDetails(event) {
+            selectedEventForDetails = event;
+            document.getElementById('detailsModalTitle').textContent = event.title;
+            document.getElementById('detailsModalDesc').textContent = event.description || 'No description provided.';
+            document.getElementById('detailsModalDate').textContent = event.date.split('T')[0];
+            document.getElementById('detailsModalTime').textContent = event.time;
+            document.getElementById('detailsModalVenue').textContent = event.venue;
+            document.getElementById('detailsModalOrgName').textContent = event.organiser_name;
+
+            const posterImg = document.getElementById('detailsModalPoster');
+            if (event.poster_url) {
+                posterImg.src = event.poster_url;
+                posterImg.classList.remove('d-none');
+            } else {
+                posterImg.classList.add('d-none');
+            }
+
+            const paymentSection = document.getElementById('detailsModalPaymentSection');
+            const freeSection = document.getElementById('detailsModalFreeSection');
+            const actionBtn = document.getElementById('detailsModalActionBtn');
+
+            // 1. Handle UI for Payment details vs Free event text
+            if (event.fee > 0) {
+                paymentSection.classList.remove('d-none');
+                freeSection.classList.add('d-none');
+                document.getElementById('detailsModalFee').textContent = event.fee;
+                document.getElementById('detailsModalPaymentInfo').textContent = event.payment_details || 'Contact organiser for payment details.';
+
+                const qrContainer = document.getElementById('detailsModalQrContainer');
+                const qrImg = document.getElementById('detailsModalQrImg');
+                if (event.qr_code_url) {
+                    qrImg.src = event.qr_code_url;
+                    qrContainer.classList.remove('d-none');
+                } else {
+                    qrContainer.classList.add('d-none');
+                }
+            } else {
+                paymentSection.classList.add('d-none');
+                freeSection.classList.remove('d-none');
+                freeSection.textContent = (event.google_form_link && event.google_form_link.trim() !== '') ?
+                    'Registration for this event is managed via an external form.' : 'This event is completely free!';
+            }
+
+            // 2. Handle Action Button based on event type
+            if (event.google_form_link && event.google_form_link.trim() !== '') {
+                actionBtn.textContent = 'Register via Google Form';
+                actionBtn.className = 'btn btn-warning'; // visual distinction
+                actionBtn.onclick = () => {
+                    window.open(event.google_form_link, '_blank');
+                    bootstrap.Modal.getInstance(document.getElementById('eventDetailsModal')).hide();
+                };
+            } else if (event.fee > 0) {
+                actionBtn.textContent = 'Proceed to Payment';
+                actionBtn.className = 'btn btn-primary';
+                actionBtn.onclick = () => {
+                    bootstrap.Modal.getInstance(document.getElementById('eventDetailsModal')).hide();
+                    openPaymentModal(event);
+                };
+            } else {
+                actionBtn.textContent = 'Confirm Registration';
+                actionBtn.className = 'btn btn-primary';
+                actionBtn.onclick = () => {
+                    bootstrap.Modal.getInstance(document.getElementById('eventDetailsModal')).hide();
+                    registerEvent(event.id, null);
+                };
+            }
+
+            new bootstrap.Modal(document.getElementById('eventDetailsModal')).show();
+        }
+
+        let selectedEventId = null;
+        function openPaymentModal(event) {
+            selectedEventId = event.id;
+            document.getElementById('paymentModalFee').textContent = event.fee;
+            document.getElementById('transactionIdInput').value = '';
+            new bootstrap.Modal(document.getElementById('paymentModal')).show();
+        }
+
+        async function submitPaidRegistration() {
+            const transactionId = document.getElementById('transactionIdInput').value.trim();
+            const proofFile = document.getElementById('paymentProofInput').files[0];
+
+            if (!transactionId) {
+                alert('Please enter the Payment Transaction ID.');
+                return;
+            }
+            if (!proofFile) {
+                alert('Please upload your payment proof screenshot.');
+                return;
+            }
+
+            const modalElement = document.getElementById('paymentModal');
+            const modal = bootstrap.Modal.getInstance(modalElement);
+
+            try {
+                const formData = new FormData();
+                formData.append('transaction_id', transactionId);
+                formData.append('payment_proof', proofFile);
+
+                const token = getToken();
+                const res = await fetch(`/api/participant/register/${selectedEventId}`, {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + token },
+                    body: formData
+                });
+
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message);
+
+                document.getElementById('successMessage').textContent = data.message;
+                modal.hide();
+                new bootstrap.Modal(document.getElementById('successModal')).show();
+                document.getElementById('successModal').addEventListener('hidden.bs.modal', function () {
+                    loadAvailableEvents();
+                }, { once: true });
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
+        // ==========================================
+        // MY REGISTRATIONS
+        // ==========================================
+        async function loadMyRegistrations() {
+            try {
+                const regs = await fetchApi('/participant/my-registrations');
+                document.getElementById('registrationsList').innerHTML = regs.length === 0
+                    ? '<p class="text-muted">You haven\'t registered for any events yet.</p>'
+                    : regs.map(r => `
+                <div class="col-md-6 mb-3">
+                    <div class="card p-3 border-start border-4 ${r.payment_status === 'completed' ? 'border-success' : 'border-warning'}">
+                        <div class="d-flex justify-content-between">
+                            <h5>${r.title}</h5>
+                            <span class="badge bg-info">${r.event_type || ''}</span>
+                        </div>
+                        <p class="mb-1"><strong>Date:</strong> ${r.date.split('T')[0]} ${r.time}</p>
+                        <p class="mb-2"><strong>Venue:</strong> ${r.venue}</p>
+                        <p class="mb-0">
+                            Status: <span class="badge ${r.payment_status === 'completed' ? 'bg-success' : 'bg-warning'}">${r.payment_status}</span>
+                            ${r.transaction_id ? `<br><small class="text-muted">Transaction ID: ${r.transaction_id}</small>` : ''}
+                        </p>
+                    </div>
+                </div>
+            `).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        // ==========================================
+        // MY CERTIFICATES
+        // ==========================================
+        async function loadMyCertificates() {
+            try {
+                const certs = await fetchApi('/participant/my-certificates');
+                document.getElementById('certificatesList').innerHTML = certs.length === 0
+                    ? '<p class="text-muted">No certificates available yet. Certificates will appear here once your event organiser uploads them.</p>'
+                    : certs.map(c => `
+                <div class="col-md-6 mb-3">
+                    <div class="card p-3 border-start border-4 border-primary">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <h5>${c.event_title}</h5>
+                            <span class="badge bg-info">${c.event_type || ''}</span>
+                        </div>
+                        <p class="mb-1"><small class="text-muted">Event Date: ${c.event_date ? c.event_date.split('T')[0] : 'N/A'}</small></p>
+                        <p class="mb-2"><small>File: ${c.original_name || 'certificate'}</small></p>
+                        <p class="mb-2"><small class="text-muted">Uploaded: ${new Date(c.uploaded_at).toLocaleDateString()}</small></p>
+                        <div>
+                            <a href="${c.file_path}" target="_blank" class="btn btn-sm btn-outline-primary me-2">👁️ View</a>
+                            <button class="btn btn-sm btn-primary" onclick="downloadCert(${c.id})">⬇️ Download</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        function downloadCert(certId) {
+            const token = getToken();
+            window.open(`/api/participant/certificates/${certId}/download?token=${token}`, '_blank');
+        }
+
+        // ==========================================
+        // RAISE ISSUE
+        // ==========================================
+        async function loadIssueForm() {
+            try {
+                // Load registered events into dropdown
+                const regs = await fetchApi('/participant/my-registrations');
+                document.getElementById('issueEventSelect').innerHTML =
+                    '<option value="">-- Select Event --</option>' +
+                    regs.map(r => `<option value="${r.event_id}">${r.title}</option>`).join('');
+
+                // Load previous queries
+                loadMyQueries();
+            } catch (e) { console.error(e); }
+        }
+
+        document.getElementById('raiseIssueForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await fetchApi('/participant/queries', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        event_id: document.getElementById('issueEventSelect').value,
+                        issue_type: document.getElementById('issueType').value,
+                        description: document.getElementById('issueDesc').value
+                    })
+                });
+                alert('Query submitted successfully!');
+                e.target.reset();
+                loadIssueForm();
+            } catch (e) { alert(e.message); }
+        });
+
+        async function loadMyQueries() {
+            try {
+                const queries = await fetchApi('/participant/my-queries');
+                document.getElementById('myQueriesList').innerHTML = queries.length === 0
+                    ? '<p class="text-muted">No queries submitted yet.</p>'
+                    : queries.map(q => `
+                <div class="card mb-2 ${q.status === 'resolved' ? 'border-success' : 'border-warning'} border-start border-3">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between">
+                            <strong>${q.event_title}</strong>
+                            <span class="badge ${q.status === 'resolved' ? 'bg-success' : 'bg-warning'}">${q.status}</span>
+                        </div>
+                        <p class="mb-1 small"><em>${q.issue_type}</em></p>
+                        <p class="mb-1 small">${q.description}</p>
+                        <small class="text-muted">${new Date(q.created_at).toLocaleString()}</small>
+                        ${q.reply ? `<div class="alert alert-success mt-2 mb-0 p-2"><strong>Organiser Reply:</strong> ${q.reply}</div>` : ''}
+                    </div>
+                </div>
+            `).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        // ==========================================
+        // NOTIFICATIONS
+        // ==========================================
+        async function loadNotifications() {
+            try {
+                const data = await fetchApi('/participant/notifications');
+                const list = document.getElementById('notificationsList');
+                if (data.length === 0) {
+                    list.innerHTML = '<p class="text-muted">No notifications.</p>';
+                    return;
+                }
+                list.innerHTML = data.map(n => `
+                <div class="alert ${n.is_read ? 'alert-light' : 'alert-primary'} shadow-sm mb-3" 
+                     onclick="markAsRead(${n.id}, this)" style="cursor: pointer;">
+                    <div class="d-flex justify-content-between">
+                        <strong>${n.is_read ? '' : '🔵 '}🎟️ Notification</strong>
+                        <small>${new Date(n.created_at).toLocaleString()}</small>
+                    </div>
+                    <hr class="mt-2 mb-2">
+                    <p class="mb-0">${n.message}</p>
+                </div>
+            `).join('');
+
+                // Refresh badge
+                loadUnreadCount();
+            } catch (e) { console.error(e); }
+        }
+
+        async function markAsRead(notifId, element) {
+            try {
+                await fetchApi(`/participant/notifications/${notifId}/read`, { method: 'PUT' });
+                element.classList.remove('alert-primary');
+                element.classList.add('alert-light');
+                loadUnreadCount();
+            } catch (e) { console.error(e); }
+        }
+
+        async function markAllRead() {
+            try {
+                await fetchApi('/participant/notifications/read-all', { method: 'PUT' });
+                loadNotifications();
+            } catch (e) { console.error(e); }
+        }
+    </script>
+</body>
+
+</html>

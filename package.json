@@ -1,0 +1,10 @@
+{
+  "name": "klu-event-management-wrapper",
+  "version": "1.0.0",
+  "description": "Root wrapper to start the inner event management system",
+  "scripts": {
+    "postinstall": "cd event-management-system && npm install",
+    "dev": "cd event-management-system && npm run dev",
+    "start": "cd event-management-system && npm start"
+  }
+}

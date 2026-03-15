@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organiser Dashboard - KLU Events</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <h4>Organiser Panel</h4>
+        <a href="#dashboard" class="active" onclick="showSection('dashboard', loadDashboardStats)">Dashboard</a>
+        <a href="#create-event" onclick="showSection('create-event')">Create Event</a>
+        <a href="#manage-events" onclick="showSection('manage-events', loadMyEvents)">Manage Events</a>
+        <a href="#certificate-upload" onclick="showSection('certificate-upload', loadCertEventSelector)">Certificate
+            Upload</a>
+        <a href="#participant-queries" onclick="showSection('participant-queries', loadQueries)">Participant Queries</a>
+        <a href="#" id="logoutBtn" class="text-danger mt-5">Logout</a>
+    </div>
+
+    <div class="main-content">
+        <h2 class="mb-4">Welcome <span id="orgName" class="fs-4 text-muted"></span></h2>
+
+        <!-- Dashboard -->
+        <div id="dashboard" class="section">
+            <p>Manage your events from the sidebar options.</p>
+            <div class="row" id="dashboardStatsContainer"></div>
+        </div>
+
+        <!-- Create Event -->
+        <div id="create-event" class="section d-none">
+            <h3>Create New Event</h3>
+            <div class="card p-4 mt-3" style="max-width: 600px;">
+                <form id="createEventForm">
+                    <div class="mb-3">
+                        <label>Event Name</label>
+                        <input type="text" id="evTitle" class="form-control" placeholder="Enter event name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Event Description</label>
+                        <textarea id="evDesc" class="form-control" rows="3"></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label>Event Date</label>
+                            <input type="date" id="evDate" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Event Type</label>
+                            <select id="evType" class="form-select" required>
+                                <option value="Workshop">Workshop</option>
+                                <option value="Webinar">Webinar</option>
+                                <option value="Hackathon">Hackathon</option>
+                                <option value="Seminar">Seminar</option>
+                                <option value="Competition">Competition</option>
+                                <option value="Cultural Event">Cultural Event</option>
+                                <option value="Technical Event">Technical Event</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label>Time</label>
+                            <input type="time" id="evTime" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Venue</label>
+                            <input type="text" id="evVenue" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label>Registration Fee (₹)</label>
+                            <input type="number" id="evFee" class="form-control" value="0" min="0" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Maximum Registrations</label>
+                            <input type="number" id="evMaxReg" class="form-control" value="100" min="1" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label>Google Form Link (optional)</label>
+                        <input type="url" id="evGoogleFormLink" class="form-control"
+                            placeholder="https://forms.google.com/...">
+                        <small class="text-muted">If provided, participants will be redirected to this link for
+                            registration.</small>
+                    </div>
+                    <div class="mb-3">
+                        <label>Event Poster (optional)</label>
+                        <input type="file" id="evPoster" class="form-control" accept="image/*">
+                    </div>
+                    <div class="mb-3">
+                        <label>Payment QR Code (required for paid events)</label>
+                        <input type="file" id="evQrCode" class="form-control" accept="image/*">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Publish Event</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Manage Events -->
+        <div id="manage-events" class="section d-none">
+            <h3>My Events</h3>
+            <div id="myEventsList" class="mt-4 row"></div>
+        </div>
+
+        <!-- Edit Event -->
+        <div id="edit-event" class="section d-none">
+            <button class="btn btn-secondary mb-3" onclick="showSection('manage-events', loadMyEvents)">&larr; Back to
+                Events</button>
+            <h3>Edit Event</h3>
+            <div class="card p-4 mt-3" style="max-width: 600px;">
+                <form id="editEventForm">
+                    <input type="hidden" id="editEvId">
+                    <div class="mb-3">
+                        <label>Event Name</label>
+                        <input type="text" id="editEvTitle" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Description</label>
+                        <textarea id="editEvDesc" class="form-control" rows="3"></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label>Date</label>
+                            <input type="date" id="editEvDate" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Event Type</label>
+                            <select id="editEvType" class="form-select" required>
+                                <option value="Workshop">Workshop</option>
+                                <option value="Webinar">Webinar</option>
+                                <option value="Hackathon">Hackathon</option>
+                                <option value="Seminar">Seminar</option>
+                                <option value="Competition">Competition</option>
+                                <option value="Cultural Event">Cultural Event</option>
+                                <option value="Technical Event">Technical Event</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label>Time</label>
+                            <input type="time" id="editEvTime" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Venue</label>
+                            <input type="text" id="editEvVenue" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label>Fee (₹)</label>
+                            <input type="number" id="editEvFee" class="form-control" min="0" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Max Registrations</label>
+                            <input type="number" id="editEvMaxReg" class="form-control" min="1" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label>Google Form Link</label>
+                        <input type="url" id="editEvGoogleFormLink" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label>Update Event Poster (optional)</label>
+                        <input type="file" id="editEvPoster" class="form-control" accept="image/*">
+                    </div>
+                    <div class="mb-3">
+                        <label>Update Payment QR Code (optional)</label>
+                        <input type="file" id="editEvQrCode" class="form-control" accept="image/*">
+                    </div>
+                    <button type="submit" class="btn btn-success">Update Event Details</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- View Participants -->
+        <div id="view-participants" class="section d-none">
+            <button class="btn btn-secondary mb-3" onclick="showSection('manage-events', loadMyEvents)">&larr; Back to
+                Events</button>
+            <h3>Participants for Event</h3>
+            <table class="table table-striped mt-3">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Payment Status</th>
+                        <th>Details / Proof</th>
+                        <th>Registered At</th>
+                    </tr>
+                </thead>
+                <tbody id="eventParticipantsBody"></tbody>
+            </table>
+        </div>
+
+        <!-- Certificate Upload -->
+        <div id="certificate-upload" class="section d-none">
+            <h3>Certificate Upload</h3>
+            <div class="card p-4 mt-3" style="max-width: 650px;">
+                <div class="mb-3">
+                    <label>Select Event</label>
+                    <select id="certEventSelect" class="form-select" onchange="loadEventParticipantsForCert()">
+                        <option value="">-- Select Event --</option>
+                    </select>
+                </div>
+                <div id="certUploadArea" class="d-none">
+                    <div class="alert alert-info">
+                        <strong>Limits:</strong> Max 500 certificates per event · Max 5MB per file
+                    </div>
+                    <div class="mb-3">
+                        <label>Select Participant</label>
+                        <select id="certParticipantSelect" class="form-select">
+                            <option value="">-- Select Participant --</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label>Certificate File (PDF/Image, max 5MB)</label>
+                        <input type="file" id="certFile" class="form-control" accept=".pdf,image/*">
+                    </div>
+                    <button class="btn btn-primary" onclick="uploadCertificate()">Upload Certificate</button>
+                    <hr>
+                    <h5>Uploaded Certificates</h5>
+                    <div id="uploadedCertsList"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Participant Queries -->
+        <div id="participant-queries" class="section d-none">
+            <h3>Participant Queries</h3>
+            <div id="queriesList" class="mt-4"></div>
+        </div>
+
+        <!-- Reply Modal -->
+        <div class="modal fade" id="replyModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Reply to Query</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="queryDetails" class="mb-3"></div>
+                        <label>Your Reply</label>
+                        <textarea id="replyText" class="form-control" rows="3"
+                            placeholder="Type your reply..."></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-primary" onclick="submitReply()">Send Reply &
+                            Resolve</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/main.js"></script>
+    <script>
+        if (checkAuth(['organiser'])) {
+            document.getElementById('orgName').textContent = localStorage.getItem('name');
+            initSidebar();
+            loadDashboardStats();
+        }
+
+        function showSection(id, callback = null) {
+            document.querySelectorAll('.section').forEach(el => el.classList.add('d-none'));
+            document.getElementById(id).classList.remove('d-none');
+            document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+            const link = document.querySelector(`.sidebar a[href="#${id}"]`);
+            if (link) link.classList.add('active');
+            if (callback) callback();
+        }
+
+        // ==========================================
+        // DASHBOARD
+        // ==========================================
+        async function loadDashboardStats() {
+            try {
+                const events = await fetchApi('/organiser/events');
+                const totalRegs = events.reduce((sum, e) => sum + (e.current_registrations || 0), 0);
+                document.getElementById('dashboardStatsContainer').innerHTML = `
+                <div class="col-md-4">
+                    <div class="dashboard-stat-card bg-primary-grad">
+                        <h5>Events Created</h5>
+                        <h2>${events.length}</h2>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="dashboard-stat-card bg-success-grad">
+                        <h5>Total Registrations</h5>
+                        <h2>${totalRegs}</h2>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="dashboard-stat-card bg-warning-grad">
+                        <h5>Event Types</h5>
+                        <h2>${[...new Set(events.map(e => e.event_type))].length}</h2>
+                    </div>
+                </div>
+            `;
+            } catch (e) { console.error(e); }
+        }
+
+        // ==========================================
+        // CREATE EVENT
+        // ==========================================
+        document.getElementById('createEventForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const formData = new FormData();
+                formData.append('title', document.getElementById('evTitle').value);
+                formData.append('description', document.getElementById('evDesc').value);
+                formData.append('date', document.getElementById('evDate').value);
+                formData.append('time', document.getElementById('evTime').value);
+                formData.append('venue', document.getElementById('evVenue').value);
+                formData.append('fee', document.getElementById('evFee').value);
+                formData.append('event_type', document.getElementById('evType').value);
+                formData.append('max_registrations', document.getElementById('evMaxReg').value);
+                formData.append('google_form_link', document.getElementById('evGoogleFormLink').value || '');
+
+                const posterFile = document.getElementById('evPoster').files[0];
+                if (posterFile) formData.append('poster', posterFile);
+
+                const qrFile = document.getElementById('evQrCode').files[0];
+                if (qrFile) formData.append('qr_code', qrFile);
+
+                const token = getToken();
+                const res = await fetch('/api/organiser/events', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + token },
+                    body: formData
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message);
+
+                alert('Event created successfully!');
+                e.target.reset();
+                showSection('manage-events', loadMyEvents);
+            } catch (e) { alert(e.message); }
+        });
+
+        // ==========================================
+        // MANAGE EVENTS
+        // ==========================================
+        async function loadMyEvents() {
+            try {
+                const events = await fetchApi('/organiser/events');
+                document.getElementById('myEventsList').innerHTML = events.length === 0
+                    ? '<p class="text-muted">No events created yet.</p>'
+                    : events.map(e => `
+                <div class="col-md-6 mb-3">
+                    <div class="card p-3 h-100">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <h5>${e.title}</h5>
+                            <span class="badge bg-info">${e.event_type}</span>
+                        </div>
+                        <p class="text-muted mb-1"><small>${e.date.split('T')[0]} | ${e.time} | ${e.venue}</small></p>
+                        <p class="mb-1">Fee: ₹${e.fee}</p>
+                        <p class="mb-2"><small>Registrations: <strong>${e.current_registrations || 0}</strong> / ${e.max_registrations}</small></p>
+                        <div class="mt-auto">
+                            <button class="btn btn-sm btn-info text-white" onclick="viewParticipants(${e.id})">Participants</button>
+                            <button class="btn btn-sm btn-primary" onclick='openEditEvent(${JSON.stringify(e).replace(/'/g, "&#39;")})'>Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteEvent(${e.id})">Delete</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        async function deleteEvent(id) {
+            if (confirm('Delete this event?')) {
+                await fetchApi(`/organiser/events/${id}`, { method: 'DELETE' });
+                loadMyEvents();
+                loadDashboardStats();
+            }
+        }
+
+        async function viewParticipants(eventId) {
+            try {
+                const participants = await fetchApi(`/organiser/events/${eventId}/participants`);
+                document.getElementById('eventParticipantsBody').innerHTML = participants.length === 0
+                    ? '<tr><td colspan="5" class="text-muted">No participants yet.</td></tr>'
+                    : participants.map(p => `
+                <tr>
+                    <td>${p.name}</td><td>${p.email}</td>
+                    <td><span class="badge ${p.payment_status === 'completed' ? 'bg-success' : 'bg-warning'}">${p.payment_status}</span></td>
+                    <td>
+                        ${p.transaction_id ? `<small><strong>Txn ID:</strong> ${p.transaction_id}</small><br>` : '-'}
+                        ${p.payment_proof_url ? `<a href="${p.payment_proof_url}" target="_blank" class="btn btn-sm btn-outline-info mt-1">View Proof</a>` : ''}
+                    </td>
+                    <td>${new Date(p.registered_at).toLocaleString()}</td>
+                </tr>
+            `).join('');
+                showSection('view-participants');
+            } catch (e) { alert(e.message); }
+        }
+
+        function openEditEvent(event) {
+            document.getElementById('editEvId').value = event.id;
+            document.getElementById('editEvTitle').value = event.title;
+            document.getElementById('editEvDesc').value = event.description || '';
+            document.getElementById('editEvDate').value = event.date.split('T')[0];
+            document.getElementById('editEvTime').value = event.time;
+            document.getElementById('editEvVenue').value = event.venue;
+            document.getElementById('editEvFee').value = event.fee;
+            document.getElementById('editEvType').value = event.event_type || 'Workshop';
+            document.getElementById('editEvMaxReg').value = event.max_registrations || 100;
+            document.getElementById('editEvGoogleFormLink').value = event.google_form_link || '';
+            showSection('edit-event');
+        }
+
+        document.getElementById('editEventForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editEvId').value;
+            try {
+                const formData = new FormData();
+                formData.append('title', document.getElementById('editEvTitle').value);
+                formData.append('description', document.getElementById('editEvDesc').value);
+                formData.append('date', document.getElementById('editEvDate').value);
+                formData.append('time', document.getElementById('editEvTime').value);
+                formData.append('venue', document.getElementById('editEvVenue').value);
+                formData.append('fee', document.getElementById('editEvFee').value);
+                formData.append('event_type', document.getElementById('editEvType').value);
+                formData.append('max_registrations', document.getElementById('editEvMaxReg').value);
+                formData.append('google_form_link', document.getElementById('editEvGoogleFormLink').value || '');
+
+                const posterFile = document.getElementById('editEvPoster').files[0];
+                if (posterFile) formData.append('poster', posterFile);
+
+                const qrFile = document.getElementById('editEvQrCode').files[0];
+                if (qrFile) formData.append('qr_code', qrFile);
+
+                const token = getToken();
+                const res = await fetch(`/api/organiser/events/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': 'Bearer ' + token },
+                    body: formData
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message);
+
+                alert('Event updated successfully!');
+                showSection('manage-events', loadMyEvents);
+            } catch (e) { alert(e.message); }
+        });
+
+        // ==========================================
+        // CERTIFICATE UPLOAD
+        // ==========================================
+        async function loadCertEventSelector() {
+            try {
+                const events = await fetchApi('/organiser/events');
+                const sel = document.getElementById('certEventSelect');
+                sel.innerHTML = '<option value="">-- Select Event --</option>' +
+                    events.map(e => `<option value="${e.id}">${e.title} (${e.event_type})</option>`).join('');
+                document.getElementById('certUploadArea').classList.add('d-none');
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadEventParticipantsForCert() {
+            const eventId = document.getElementById('certEventSelect').value;
+            if (!eventId) {
+                document.getElementById('certUploadArea').classList.add('d-none');
+                return;
+            }
+            document.getElementById('certUploadArea').classList.remove('d-none');
+
+            try {
+                const participants = await fetchApi(`/organiser/events/${eventId}/participants`);
+                document.getElementById('certParticipantSelect').innerHTML =
+                    '<option value="">-- Select Participant --</option>' +
+                    participants.map(p => `<option value="${p.id}">${p.name} (${p.email})</option>`).join('');
+
+                // Load existing certificates
+                loadUploadedCerts(eventId);
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadUploadedCerts(eventId) {
+            try {
+                const certs = await fetchApi(`/organiser/events/${eventId}/certificates`);
+                document.getElementById('uploadedCertsList').innerHTML = certs.length === 0
+                    ? '<p class="text-muted">No certificates uploaded yet.</p>'
+                    : `<table class="table table-sm"><thead><tr><th>Participant</th><th>File</th><th>Uploaded</th></tr></thead><tbody>` +
+                    certs.map(c => `<tr><td>${c.participant_name}</td><td>${c.original_name}</td><td>${new Date(c.uploaded_at).toLocaleDateString()}</td></tr>`).join('') +
+                    `</tbody></table>`;
+            } catch (e) { console.error(e); }
+        }
+
+        async function uploadCertificate() {
+            const eventId = document.getElementById('certEventSelect').value;
+            const participantId = document.getElementById('certParticipantSelect').value;
+            const file = document.getElementById('certFile').files[0];
+
+            if (!eventId || !participantId || !file) {
+                alert('Please select an event, participant, and file.');
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                alert('File size must be under 5MB.');
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append('participant_id', participantId);
+                formData.append('certificate', file);
+
+                const token = getToken();
+                const res = await fetch(`/api/organiser/events/${eventId}/certificates`, {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + token },
+                    body: formData
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message);
+
+                alert(data.message);
+                document.getElementById('certFile').value = '';
+                loadUploadedCerts(eventId);
+            } catch (e) { alert(e.message); }
+        }
+
+        // ==========================================
+        // PARTICIPANT QUERIES
+        // ==========================================
+        let currentQueryId = null;
+
+        async function loadQueries() {
+            try {
+                const queries = await fetchApi('/organiser/queries');
+                document.getElementById('queriesList').innerHTML = queries.length === 0
+                    ? '<p class="text-muted">No queries received.</p>'
+                    : queries.map(q => `
+                <div class="card mb-3 ${q.status === 'resolved' ? 'border-success' : 'border-warning'} border-start border-4">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <h6>${q.event_title}</h6>
+                            <span class="badge ${q.status === 'resolved' ? 'bg-success' : 'bg-warning'}">${q.status}</span>
+                        </div>
+                        <p class="mb-1"><strong>${q.participant_name}</strong> (${q.participant_email})</p>
+                        <p class="mb-1"><em>Issue: ${q.issue_type}</em></p>
+                        <p class="mb-1">${q.description}</p>
+                        <small class="text-muted">${new Date(q.created_at).toLocaleString()}</small>
+                        ${q.reply ? `<div class="alert alert-success mt-2 mb-0 p-2"><strong>Your Reply:</strong> ${q.reply}</div>` : ''}
+                        ${q.status === 'open' ? `<button class="btn btn-sm btn-outline-primary mt-2" onclick="openReplyModal(${q.id}, '${q.participant_name.replace(/'/g, "\\'")}', '${q.event_title.replace(/'/g, "\\'")}', '${q.description.replace(/'/g, "\\'")}')">Reply</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        function openReplyModal(queryId, participantName, eventTitle, description) {
+            currentQueryId = queryId;
+            document.getElementById('queryDetails').innerHTML = `
+            <p><strong>From:</strong> ${participantName}</p>
+            <p><strong>Event:</strong> ${eventTitle}</p>
+            <p><strong>Issue:</strong> ${description}</p>
+        `;
+            document.getElementById('replyText').value = '';
+            new bootstrap.Modal(document.getElementById('replyModal')).show();
+        }
+
+        async function submitReply() {
+            const reply = document.getElementById('replyText').value.trim();
+            if (!reply) { alert('Please enter a reply.'); return; }
+
+            try {
+                await fetchApi(`/organiser/queries/${currentQueryId}/reply`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ reply })
+                });
+                alert('Reply sent successfully!');
+                bootstrap.Modal.getInstance(document.getElementById('replyModal')).hide();
+                loadQueries();
+            } catch (e) { alert(e.message); }
+        }
+    </script>
+</body>
+
+</html>

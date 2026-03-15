@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - KLU Events</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="container">
+    <div class="auth-container">
+        <h3 class="text-center mb-4">Participant Registration</h3>
+        <p class="text-muted text-center">Must use @klu.ac.in email</p>
+        <form id="registerForm">
+            <div class="mb-3">
+                <label for="name" class="form-label">Full Name</label>
+                <input type="text" class="form-control" id="name" required>
+            </div>
+            <div class="mb-3">
+                <label for="email" class="form-label">College Email</label>
+                <input type="email" class="form-control" id="email" placeholder="student@klu.ac.in" required>
+            </div>
+            <div class="mb-3">
+                <label for="password" class="form-label">Password</label>
+                <input type="password" class="form-control" id="password" required>
+            </div>
+            <button type="submit" class="btn btn-success w-100 mb-3">Register</button>
+            <div class="text-center">
+                <p>Already have an account? <a href="/views/login.html">Login here</a></p>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="/js/main.js"></script>
+<script>
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('name').value;
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+
+        if (!email.endsWith('@klu.ac.in')) {
+            alert('You must use an @klu.ac.in email address.');
+            return;
+        }
+
+        try {
+            await fetchApi('/auth/register', {
+                method: 'POST',
+                body: JSON.stringify({ name, email, password, role: 'participant' })
+            });
+
+            alert('Registration successful! Please login.');
+            window.location.href = '/views/login.html';
+        } catch (error) {
+            alert(error.message);
+        }
+    });
+</script>
+</body>
+</html>
