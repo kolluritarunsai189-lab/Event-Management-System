@@ -20,18 +20,13 @@ const uploadProof = multer({ storage: proofStorage, limits: { fileSize: 5 * 1024
 router.get('/events', async (req, res) => {
     try {
         const { type } = req.query;
-        let query = `SELECT e.*, u.name as organiser_name, u.payment_details,
-                     (SELECT COUNT(*) FROM registrations WHERE event_id = e.id) as current_registrations 
-                     FROM events e JOIN users u ON e.organiser_id = u.id`;
-        const params = [];
-
-        if (type && type !== 'All') {
-            query += ' WHERE e.event_type = ?';
-            params.push(type);
-        }
-
-        query += ' ORDER BY e.date ASC';
-        const [events] = await db.execute(query, params);
+        const events = await db.sql`
+            SELECT e.*, u.name as organiser_name, u.payment_details,
+            (SELECT COUNT(*) FROM registrations WHERE event_id = e.id) as current_registrations 
+            FROM events e JOIN users u ON e.organiser_id = u.id
+            ${type && type !== 'All' ? db.sql`WHERE e.event_type = ${type}` : db.sql``}
+            ORDER BY e.date ASC
+        `;
         res.json(events);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching events' });
@@ -46,12 +41,11 @@ router.use(authMiddleware, roleMiddleware(['participant']));
 // Get Notifications (targeted to this user + broadcast)
 router.get('/notifications', async (req, res) => {
     try {
-        const [notifications] = await db.execute(
-            `SELECT * FROM notifications 
-             WHERE user_id = ? OR user_id IS NULL 
-             ORDER BY created_at DESC LIMIT 30`,
-            [req.user.id]
-        );
+        const notifications = await db.sql`
+            SELECT * FROM notifications 
+            WHERE user_id = ${req.user.id} OR user_id IS NULL 
+            ORDER BY created_at DESC LIMIT 30
+        `;
         res.json(notifications);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching notifications' });
@@ -61,11 +55,10 @@ router.get('/notifications', async (req, res) => {
 // Get unread notification count
 router.get('/notifications/unread-count', async (req, res) => {
     try {
-        const [result] = await db.execute(
-            `SELECT COUNT(*) as count FROM notifications 
-             WHERE (user_id = ? OR user_id IS NULL) AND is_read = FALSE`,
-            [req.user.id]
-        );
+        const result = await db.sql`
+            SELECT COUNT(*) as count FROM notifications 
+            WHERE (user_id = ${req.user.id} OR user_id IS NULL) AND is_read = FALSE
+        `;
         res.json({ count: result[0].count });
     } catch (error) {
         res.status(500).json({ message: 'Error fetching unread count' });
@@ -75,7 +68,7 @@ router.get('/notifications/unread-count', async (req, res) => {
 // Mark notification as read
 router.put('/notifications/:id/read', async (req, res) => {
     try {
-        await db.execute('UPDATE notifications SET is_read = TRUE WHERE id = ?', [req.params.id]);
+        await db.sql`UPDATE notifications SET is_read = TRUE WHERE id = ${req.params.id}`;
         res.json({ message: 'Notification marked as read' });
     } catch (error) {
         res.status(500).json({ message: 'Error updating notification' });
@@ -85,10 +78,9 @@ router.put('/notifications/:id/read', async (req, res) => {
 // Mark all notifications as read
 router.put('/notifications/read-all', async (req, res) => {
     try {
-        await db.execute(
-            'UPDATE notifications SET is_read = TRUE WHERE user_id = ? OR user_id IS NULL',
-            [req.user.id]
-        );
+        await db.sql`
+            UPDATE notifications SET is_read = TRUE WHERE user_id = ${req.user.id} OR user_id IS NULL
+        `;
         res.json({ message: 'All notifications marked as read' });
     } catch (error) {
         res.status(500).json({ message: 'Error updating notifications' });
@@ -98,13 +90,13 @@ router.put('/notifications/read-all', async (req, res) => {
 // Get My Registrations
 router.get('/my-registrations', async (req, res) => {
     try {
-        const [registrations] = await db.execute(`
+        const registrations = await db.sql`
             SELECT r.*, e.title, e.date, e.time, e.venue, e.event_type
             FROM registrations r 
             JOIN events e ON r.event_id = e.id 
-            WHERE r.participant_id = ?
+            WHERE r.participant_id = ${req.user.id}
             ORDER BY r.registered_at DESC
-        `, [req.user.id]);
+        `;
         res.json(registrations);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching registrations' });
@@ -119,22 +111,20 @@ router.post('/register/:eventId', uploadProof.single('payment_proof'), async (re
         const { transaction_id } = req.body;
 
         // Check if already registered
-        const [existing] = await db.execute(
-            'SELECT * FROM registrations WHERE event_id=? AND participant_id=?',
-            [eventId, participantId]
-        );
+        const existing = await db.sql`
+            SELECT * FROM registrations WHERE event_id = ${eventId} AND participant_id = ${participantId}
+        `;
         if (existing.length > 0) return res.status(400).json({ message: 'Already registered' });
 
         // Get Event Details
-        const [events] = await db.execute('SELECT * FROM events WHERE id=?', [eventId]);
+        const events = await db.sql`SELECT * FROM events WHERE id = ${eventId}`;
         if (events.length === 0) return res.status(404).json({ message: 'Event not found' });
         const event = events[0];
 
         // Check registration limit
-        const [regCount] = await db.execute(
-            'SELECT COUNT(*) as cnt FROM registrations WHERE event_id = ?',
-            [eventId]
-        );
+        const regCount = await db.sql`
+            SELECT COUNT(*) as cnt FROM registrations WHERE event_id = ${eventId}
+        `;
         if (regCount[0].cnt >= event.max_registrations) {
             return res.status(400).json({
                 message: 'Max limit reached, thank you for showing interest in our event.'
@@ -153,17 +143,17 @@ router.post('/register/:eventId', uploadProof.single('payment_proof'), async (re
 
             const payment_proof_url = '/uploads/proofs/' + req.file.filename;
 
-            await db.execute(
-                'INSERT INTO registrations (event_id, participant_id, payment_status, transaction_id, payment_proof_url) VALUES (?, ?, "completed", ?, ?)',
-                [eventId, participantId, transaction_id, payment_proof_url]
-            );
+            await db.sql`
+                INSERT INTO registrations (event_id, participant_id, payment_status, transaction_id, payment_proof_url) 
+                VALUES (${eventId}, ${participantId}, 'completed', ${transaction_id}, ${payment_proof_url})
+            `;
             res.json({ message: 'Successfully registered! Payment marked as completed.' });
 
         } else {
-            await db.execute(
-                'INSERT INTO registrations (event_id, participant_id, payment_status) VALUES (?, ?, "completed")',
-                [eventId, participantId]
-            );
+            await db.sql`
+                INSERT INTO registrations (event_id, participant_id, payment_status) 
+                VALUES (${eventId}, ${participantId}, 'completed')
+            `;
             res.json({ message: 'Successfully registered for free event!' });
         }
     } catch (error) {
@@ -179,13 +169,13 @@ router.post('/register/:eventId', uploadProof.single('payment_proof'), async (re
 // Get My Certificates
 router.get('/my-certificates', async (req, res) => {
     try {
-        const [certs] = await db.execute(`
+        const certs = await db.sql`
             SELECT c.*, e.title as event_title, e.date as event_date, e.event_type
             FROM certificates c
             JOIN events e ON c.event_id = e.id
-            WHERE c.participant_id = ?
+            WHERE c.participant_id = ${req.user.id}
             ORDER BY c.uploaded_at DESC
-        `, [req.user.id]);
+        `;
         res.json(certs);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching certificates' });
@@ -195,10 +185,9 @@ router.get('/my-certificates', async (req, res) => {
 // Download Certificate
 router.get('/certificates/:id/download', async (req, res) => {
     try {
-        const [certs] = await db.execute(
-            'SELECT * FROM certificates WHERE id = ? AND participant_id = ?',
-            [req.params.id, req.user.id]
-        );
+        const certs = await db.sql`
+            SELECT * FROM certificates WHERE id = ${req.params.id} AND participant_id = ${req.user.id}
+        `;
         if (certs.length === 0) return res.status(404).json({ message: 'Certificate not found' });
 
         const cert = certs[0];
@@ -219,13 +208,12 @@ router.post('/queries', async (req, res) => {
         const { event_id, issue_type, description } = req.body;
 
         // Verify event exists
-        const [events] = await db.execute('SELECT * FROM events WHERE id = ?', [event_id]);
+        const events = await db.sql`SELECT * FROM events WHERE id = ${event_id}`;
         if (events.length === 0) return res.status(404).json({ message: 'Event not found' });
 
-        await db.execute(
-            'INSERT INTO queries (event_id, participant_id, issue_type, description) VALUES (?, ?, ?, ?)',
-            [event_id, req.user.id, issue_type, description]
-        );
+        await db.sql`
+            INSERT INTO queries (event_id, participant_id, issue_type, description) VALUES (${event_id}, ${req.user.id}, ${issue_type}, ${description})
+        `;
 
         res.status(201).json({ message: 'Query submitted successfully!' });
     } catch (error) {
@@ -236,13 +224,13 @@ router.post('/queries', async (req, res) => {
 // Get My Queries
 router.get('/my-queries', async (req, res) => {
     try {
-        const [queries] = await db.execute(`
+        const queries = await db.sql`
             SELECT q.*, e.title as event_title
             FROM queries q 
             JOIN events e ON q.event_id = e.id
-            WHERE q.participant_id = ?
+            WHERE q.participant_id = ${req.user.id}
             ORDER BY q.created_at DESC
-        `, [req.user.id]);
+        `;
         res.json(queries);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching queries' });

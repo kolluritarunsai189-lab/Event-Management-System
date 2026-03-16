@@ -5,9 +5,20 @@ const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const isProduction = process.env.NODE_ENV === 'production';
+
+// Trust proxy (needed for platforms like Render, Railway, Heroku)
+if (isProduction) app.set('trust proxy', 1);
 
 // Middleware
-app.use(cors());
+app.use((req, res, next) => {
+    console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
+    next();
+});
+app.use(cors({
+    origin: process.env.ALLOWED_ORIGIN || '*',
+    credentials: true
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

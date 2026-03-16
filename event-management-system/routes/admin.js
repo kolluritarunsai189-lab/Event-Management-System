@@ -9,9 +9,9 @@ router.use(authMiddleware, roleMiddleware(['admin']));
 // Get Dashboard Analytics
 router.get('/analytics', async (req, res) => {
     try {
-        const [users] = await db.execute('SELECT role, COUNT(*) as count FROM users GROUP BY role');
-        const [events] = await db.execute('SELECT COUNT(*) as count FROM events');
-        const [pendingReqs] = await db.execute('SELECT COUNT(*) as count FROM credential_requests WHERE status = "pending"');
+        const users = await db.sql`SELECT role, COUNT(*) as count FROM users GROUP BY role`;
+        const events = await db.sql`SELECT COUNT(*) as count FROM events`;
+        const pendingReqs = await db.sql`SELECT COUNT(*) as count FROM credential_requests WHERE status = 'pending'`;
 
         const stats = { organisers: 0, participants: 0, events: events[0].count, pendingRequests: pendingReqs[0].count };
         users.forEach(u => {
@@ -32,9 +32,9 @@ router.get('/analytics', async (req, res) => {
 // Get all credential requests
 router.get('/credential-requests', async (req, res) => {
     try {
-        const [requests] = await db.execute(
-            'SELECT * FROM credential_requests ORDER BY FIELD(status, "pending", "accepted", "rejected"), created_at DESC'
-        );
+        const requests = await db.sql`
+            SELECT * FROM credential_requests ORDER BY CASE status WHEN 'pending' THEN 1 WHEN 'accepted' THEN 2 WHEN 'rejected' THEN 3 ELSE 4 END, created_at DESC
+        `;
         res.json(requests);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching credential requests' });
@@ -47,7 +47,7 @@ router.put('/credential-requests/:id/accept', async (req, res) => {
         const { admin_message } = req.body;
 
         // Get the request
-        const [requests] = await db.execute('SELECT * FROM credential_requests WHERE id = ?', [req.params.id]);
+        const requests = await db.sql`SELECT * FROM credential_requests WHERE id = ${req.params.id}`;
         if (requests.length === 0) return res.status(404).json({ message: 'Request not found' });
 
         const request = requests[0];
@@ -56,22 +56,19 @@ router.put('/credential-requests/:id/accept', async (req, res) => {
         }
 
         // Check if user already exists
-        const [existing] = await db.execute('SELECT id FROM users WHERE email = ?', [request.email]);
+        const existing = await db.sql`SELECT id FROM users WHERE email = ${request.email}`;
         if (existing.length > 0) {
             return res.status(400).json({ message: 'A user with this email already exists.' });
         }
 
-        // Create the organiser account (password is already hashed from the request)
-        await db.execute(
-            'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, "organiser")',
-            [request.name, request.email, request.password]
-        );
+        await db.sql`
+            INSERT INTO users (name, email, password, role) VALUES (${request.name}, ${request.email}, ${request.password}, 'organiser')
+        `;
 
-        // Update request status
-        await db.execute(
-            'UPDATE credential_requests SET status = "accepted", admin_message = ?, processed_at = CURRENT_TIMESTAMP WHERE id = ?',
-            [admin_message || 'Your request has been approved. You can now login with your credentials.', req.params.id]
-        );
+        const msg = admin_message || 'Your request has been approved. You can now login with your credentials.';
+        await db.sql`
+            UPDATE credential_requests SET status = 'accepted', admin_message = ${msg}, processed_at = CURRENT_TIMESTAMP WHERE id = ${req.params.id}
+        `;
 
         res.json({ message: `Organiser account created for ${request.name}` });
     } catch (error) {
@@ -85,17 +82,17 @@ router.put('/credential-requests/:id/reject', async (req, res) => {
     try {
         const { admin_message } = req.body;
 
-        const [requests] = await db.execute('SELECT * FROM credential_requests WHERE id = ?', [req.params.id]);
+        const requests = await db.sql`SELECT * FROM credential_requests WHERE id = ${req.params.id}`;
         if (requests.length === 0) return res.status(404).json({ message: 'Request not found' });
 
         if (requests[0].status !== 'pending') {
             return res.status(400).json({ message: 'This request has already been processed.' });
         }
 
-        await db.execute(
-            'UPDATE credential_requests SET status = "rejected", admin_message = ?, processed_at = CURRENT_TIMESTAMP WHERE id = ?',
-            [admin_message || 'Your request has been rejected.', req.params.id]
-        );
+        const msg = admin_message || 'Your request has been rejected.';
+        await db.sql`
+            UPDATE credential_requests SET status = 'rejected', admin_message = ${msg}, processed_at = CURRENT_TIMESTAMP WHERE id = ${req.params.id}
+        `;
 
         res.json({ message: 'Request rejected' });
     } catch (error) {
@@ -114,8 +111,7 @@ router.post('/add-organiser', async (req, res) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        await db.execute('INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)',
-            [name, email, hashedPassword, 'organiser']);
+        await db.sql`INSERT INTO users (name, email, password, role) VALUES (${name}, ${email}, ${hashedPassword}, 'organiser')`;
         res.json({ message: 'Organiser added successfully' });
     } catch (error) {
         res.status(500).json({ message: 'Error adding organiser, might already exist' });
@@ -125,7 +121,7 @@ router.post('/add-organiser', async (req, res) => {
 // Manage (View) Organisers
 router.get('/organisers', async (req, res) => {
     try {
-        const [organisers] = await db.execute('SELECT id, name, email FROM users WHERE role = "organiser"');
+        const organisers = await db.sql`SELECT id, name, email FROM users WHERE role = 'organiser'`;
         res.json(organisers);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching organisers' });
@@ -135,7 +131,7 @@ router.get('/organisers', async (req, res) => {
 // Delete Organiser
 router.delete('/organisers/:id', async (req, res) => {
     try {
-        await db.execute('DELETE FROM users WHERE id = ? AND role = "organiser"', [req.params.id]);
+        await db.sql`DELETE FROM users WHERE id = ${req.params.id} AND role = 'organiser'`;
         res.json({ message: 'Organiser deleted' });
     } catch (error) {
         res.status(500).json({ message: 'Error deleting organiser' });
@@ -145,12 +141,12 @@ router.delete('/organisers/:id', async (req, res) => {
 // View All Events
 router.get('/events', async (req, res) => {
     try {
-        const [events] = await db.execute(`
+        const events = await db.sql`
             SELECT e.*, u.name as organiser_name 
             FROM events e 
             JOIN users u ON e.organiser_id = u.id
             ORDER BY e.created_at DESC
-        `);
+        `;
         res.json(events);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching events' });
@@ -160,7 +156,7 @@ router.get('/events', async (req, res) => {
 // View Participants
 router.get('/participants', async (req, res) => {
     try {
-        const [participants] = await db.execute('SELECT id, name, email FROM users WHERE role = "participant"');
+        const participants = await db.sql`SELECT id, name, email FROM users WHERE role = 'participant'`;
         res.json(participants);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching participants' });
@@ -170,14 +166,14 @@ router.get('/participants', async (req, res) => {
 // View Payments
 router.get('/payments', async (req, res) => {
     try {
-        const [payments] = await db.execute(`
+        const payments = await db.sql`
             SELECT r.id, r.transaction_id, r.payment_status, e.title as event_title, e.fee, u.name as participant_name
             FROM registrations r
             JOIN events e ON r.event_id = e.id
             JOIN users u ON r.participant_id = u.id
             WHERE e.fee > 0
             ORDER BY r.registered_at DESC
-        `);
+        `;
         res.json(payments);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching payments' });
@@ -187,14 +183,14 @@ router.get('/payments', async (req, res) => {
 // View All Registrations
 router.get('/all-registrations', async (req, res) => {
     try {
-        const [registrations] = await db.execute(`
+        const registrations = await db.sql`
             SELECT r.id, r.registered_at, r.payment_status, r.transaction_id,
                    e.title as event_title, u.name as participant_name, u.email as participant_email
             FROM registrations r
             JOIN events e ON r.event_id = e.id
             JOIN users u ON r.participant_id = u.id
             ORDER BY r.registered_at DESC
-        `);
+        `;
         res.json(registrations);
     } catch (error) {
         res.status(500).json({ message: 'Error fetching all registrations' });

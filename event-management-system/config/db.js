@@ -1,23 +1,28 @@
-const mysql = require('mysql2/promise');
+const postgres = require('postgres');
 require('dotenv').config();
 
-const pool = mysql.createPool({
-    host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0
+// Supabase Connection Pooler Details
+const sql = postgres(process.env.DATABASE_URL, {
+  max_prepared: 0,
+  ssl: 'require'
 });
 
-pool.getConnection()
-    .then(connection => {
-        console.log('Database connected successfully');
-        connection.release();
-    })
-    .catch(err => {
-        console.error('Database connection failed:', err.message);
-    });
+// Test connection on startup
+(async () => {
+    try {
+        const result = await sql`SELECT 1 as connected`;
+        if (result && result.length > 0) {
+            console.log('✅ Database connected successfully to Supabase Pooler');
+        }
+    } catch (err) {
+        console.error('❌ Database connection failed:', err.message);
+        if (err.message.includes('Tenant or user not found')) {
+            console.error('💡 TIP: This usually means your DATABASE_URL in .env has an incorrect project ID or password.');
+            console.error('   Username should look like: postgres.[PROJECT_REF]');
+        }
+    }
+})();
 
-module.exports = pool;
+module.exports = {
+  sql: sql
+};
